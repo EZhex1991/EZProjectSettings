@@ -15,6 +15,7 @@ namespace EZhex1991.EZProjectSettings
         private static SettingsProvider CreateProjectSettingsProvider<T>(string name, T instance) where T : EZProjectSettingsSingleton<T>
         {
             AssetSettingsProvider provider = AssetSettingsProvider.CreateProviderFromObject(SettingsRoot + "/" + name, instance);
+            provider.activateHandler += (searchContext, rootElement) => instance.Load();
             provider.guiHandler += searchContext =>
             {
                 if (GUI.changed) instance.Save();

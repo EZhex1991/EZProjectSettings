@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.1] - 2026-12-01
+
+### Changed
+
+- Reload project settings from disk when their settings page is activated.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added
