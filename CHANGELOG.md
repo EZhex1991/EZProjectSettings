@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.0] - 2026-12-01
+
+### Added
+
+- Added an Apply button to apply an importer Preset to existing matching assets and reimport them.
+
+### Changed
+
+- Renamed the asset importer manager to EZPresetManager and its entries to Preset rules.
+- Removed Default Overrides; importer settings are now managed through Presets.
+- Updated folder matching to respect directory boundaries.
+
+### Migration
+
+- Existing manager configuration is not migrated. Recreate Preset rules in EZPresetManager.
+
 ## [1.1.0] - 2026-11-26
 
 ### Changed

@@ -23,9 +23,9 @@ namespace EZhex1991.EZProjectSettings
         }
 
         [SettingsProvider]
-        private static SettingsProvider CreateEZAssetImporterProvider()
+        private static SettingsProvider CreateEZPresetManagerProvider()
         {
-            return CreateProjectSettingsProvider(nameof(EZAssetImporterManager), EZAssetImporterManager.Instance);
+            return CreateProjectSettingsProvider(nameof(EZPresetManager), EZPresetManager.Instance);
         }
 
         [SettingsProvider]

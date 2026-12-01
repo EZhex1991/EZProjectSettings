@@ -10,14 +10,14 @@ Open the settings from `Edit > Project Settings > EZProjectSettings`.
 
 ## Settings
 
-- `EZAssetImporterManager`: Asset importer Preset settings with automatic Preset application.
+- `EZPresetManager`: Folder-based importer Preset rules with batch application to existing assets.
 - `EZGraphicsSettings`: A convenient interface for managing Always Included Shaders in Graphics Settings.
 
-### EZAssetImporterManager
+### EZPresetManager
 
-Manages import settings for Model, Texture, and Audio importers. Default import options can be configured for each asset type, with Presets associated through filename Tags. During asset import, matching Presets are searched from the current directory toward its parent directories and applied automatically.
+Configure Preset rules for Model, Texture, and Audio importers, including a folder and whether to include its subfolders. On the initial import of a new asset, the first matching rule in list order is applied. Each rule's `Apply` button can apply the Preset to matching existing assets in the folder and reimport them.
 
-![EZAssetImporterManager](Documentation~/Images/EZAssetImporterManager.png)
+When upgrading from an older version, recreate the rules in `EZPresetManager`; the old settings are not migrated automatically.
 
 ### EZGraphicsSettings
 
@@ -40,8 +40,8 @@ EZProjectSettings/
     │   └── EZEditorUtility.cs — Editor resource query helpers for settings.
     └── ProjectSettings/
         ├── _EZProjectSettings.cs — Base implementation for loading and saving project settings singletons.
-        ├── EZAssetImporterManager.cs — Asset importer Preset configuration.
-        ├── EZAssetImporterManagerInspector.cs — Inspector for asset importer configuration.
+        ├── EZPresetManager.cs — Asset importer Preset rule configuration.
+        ├── EZPresetManagerInspector.cs — Inspector for Preset rule configuration.
         ├── EZAssetPostprocessor.cs — Automatically applies asset importer Presets.
         └── EZGraphicsSettings.cs — Graphics settings in Project Settings.
 ```

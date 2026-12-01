@@ -10,14 +10,14 @@ EZProjectSettings 是 Unity 编辑器的项目设置扩展。
 
 ## 设置
 
-- `EZAssetImporterManager`：资源导入器 Preset 设置，并支持自动应用 Preset。
+- `EZPresetManager`：按目录配置资源导入 Preset，并支持对已有资源批量应用。
 - `EZGraphicsSettings`：提供更加方便的界面管理 Graphics Settings 中的 Always Included Shaders。
 
-### EZAssetImporterManager
+### EZPresetManager
 
-用于统一管理 Model、Texture 和 Audio Importer 的导入设置。可以为不同类型的资源配置默认导入选项，并通过 Preset 和文件名 Tag 建立关联；资源导入时会按照当前目录到父级目录的顺序查找匹配的 Preset，并自动应用设置。
+为 Model、Texture 和 Audio Importer 分别配置 Preset、作用目录及是否包含子目录。新资源首次导入时，按列表顺序应用第一条匹配规则；列表中的 `Apply` 按钮可对该目录中已有的同类型资源批量应用 Preset 并重新导入。
 
-![EZAssetImporterManager](Documentation~/Images/EZAssetImporterManager.png)
+从旧版升级时需要在 `EZPresetManager` 中重新配置规则；旧设置不会自动迁移。
 
 ### EZGraphicsSettings
 
@@ -40,8 +40,8 @@ EZProjectSettings/
     │   └── EZEditorUtility.cs — 提供设置 Inspector 使用的编辑器资源查询方法。
     └── ProjectSettings/
         ├── _EZProjectSettings.cs — 项目设置单例的加载和保存基础实现。
-        ├── EZAssetImporterManager.cs — 资源导入器 Preset 配置。
-        ├── EZAssetImporterManagerInspector.cs — 资源导入器配置 Inspector。
+        ├── EZPresetManager.cs — 资源导入器 Preset 规则配置。
+        ├── EZPresetManagerInspector.cs — Preset 规则配置 Inspector。
         ├── EZAssetPostprocessor.cs — 自动应用资源导入 Preset。
         └── EZGraphicsSettings.cs — Project Settings 中的 Graphics 设置。
 ```

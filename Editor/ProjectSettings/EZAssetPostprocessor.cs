@@ -4,75 +4,45 @@
  * Description:     
  */
 using System.IO;
+using System;
 using UnityEditor;
-using UnityEditor.Presets;
 using UnityEngine;
 
 namespace EZhex1991.EZProjectSettings
 {
     public class EZAssetPostprocessor : AssetPostprocessor
     {
-        public EZAssetImporterManager importerManager { get { return EZAssetImporterManager.Instance; } }
+        public EZPresetManager presetManager { get { return EZPresetManager.Instance; } }
 
         public string dirPath { get { return Path.GetDirectoryName(assetPath); } }
         public string dirName { get { return dirPath.Substring(dirPath.LastIndexOf("/") + 1); } }
         public string fileName { get { return Path.GetFileName(assetPath); } }
         public string assetName { get { return Path.GetFileNameWithoutExtension(assetPath); } }
 
-        private void ImportWithPreset(string importerName, string[] importerTags)
+        private static bool Match(EZPresetManager.PresetRule rule, string assetPath)
         {
-            if (string.IsNullOrEmpty(importerName)) return;
-            string taggedImporterName = importerName;
-            for (int i = 0; i < importerTags.Length; i++)
-            {
-                string tag = importerTags[i];
-                if (string.IsNullOrEmpty(tag)) continue;
-                if (fileName.Contains(tag))
-                {
-                    taggedImporterName += tag;
-                    break;
-                }
-            }
-
-            string dir = dirPath;
-            while (!string.IsNullOrEmpty(dir))
-            {
-                string presetPath = string.Format("{0}/{1}.preset", dir, taggedImporterName);
-                Preset preset = AssetDatabase.LoadAssetAtPath<Preset>(presetPath);
-                if (preset == null)
-                {
-                    presetPath = string.Format("{0}/{1}.preset", dir, importerName);
-                    preset = AssetDatabase.LoadAssetAtPath<Preset>(presetPath);
-                }
-                if (preset != null)
-                {
-                    if (preset.ApplyTo(assetImporter))
-                    {
-                        Debug.LogFormat("Applied {0} To {1}", presetPath, assetPath);
-                    }
-                    else
-                    {
-                        Debug.LogWarningFormat("Failed To Apply {0} To {1}", presetPath, assetPath);
-                    }
-                    return;
-                }
-                // search in the parent folder
-                dir = Path.GetDirectoryName(dir);
-            }
+            if (rule == null || rule.folder == null) return false;
+            string folderPath = AssetDatabase.GetAssetPath(rule.folder);
+            if (!AssetDatabase.IsValidFolder(folderPath)) return false;
+            string directory = Path.GetDirectoryName(assetPath)?.Replace('\\', '/');
+            if (string.IsNullOrEmpty(directory)) return false;
+            return string.Equals(directory, folderPath, StringComparison.OrdinalIgnoreCase) ||
+                (rule.includeSubfolders && directory.StartsWith(folderPath + "/", StringComparison.OrdinalIgnoreCase));
         }
-        private bool MatchImporter(EZAssetImporterManager.Importer[] importers, string targetTypeName)
+        private bool MatchAndApply(EZPresetManager.PresetRule[] presetRules, string targetTypeName)
         {
-            foreach (var importer in importers)
+            if (presetRules == null) return false;
+            foreach (var rule in presetRules)
             {
-                if (importer.preset.GetTargetFullTypeName() != targetTypeName)
+                if (rule == null || rule.preset == null) continue;
+                if (rule.preset.GetTargetFullTypeName() != targetTypeName)
                 {
-                    Debug.LogError("Importer type mismatch in EZAssetImporterManager");
+                    Debug.LogError("Importer type mismatch in EZPresetManager");
                     continue;
                 }
-                if (importer.Match(assetPath))
+                if (Match(rule, assetPath))
                 {
-                    importer.preset.ApplyTo(assetImporter);
-                    return true;
+                    return rule.preset.ApplyTo(assetImporter);
                 }
             }
             return false;
@@ -82,36 +52,21 @@ namespace EZhex1991.EZProjectSettings
         {
             if (assetImporter.importSettingsMissing)
             {
-                MatchImporter(importerManager.textureImporters, typeof(TextureImporter).FullName);
-                var overrides = importerManager.defaultTextureImporterOverrides;
-                if (importerManager.enableDefaultTextureImporterOverrides)
-                {
-                    var textureImporter = assetImporter as TextureImporter;
-                    textureImporter.alphaIsTransparency = overrides.alphaIsTransparency;
-                    textureImporter.mipmapEnabled = overrides.mipmapEnabled;
-                }
+                MatchAndApply(presetManager.textureImporterPresetRules, typeof(TextureImporter).FullName);
             }
         }
         private void OnPreprocessModel()
         {
             if (assetImporter.importSettingsMissing)
             {
-                if (MatchImporter(importerManager.modelImporters, "UnityEditor.FBXImporter")) return;
-                var overrides = importerManager.defaultModelImporterOverrides;
-                if (importerManager.enableDefaultModelImporterOverrides)
-                {
-                    var modelImporter = assetImporter as ModelImporter;
-                    modelImporter.importBlendShapeNormals = overrides.blendShapeNormals;
-                    modelImporter.resampleCurves = overrides.resampleCurves;
-                    modelImporter.animationCompression = overrides.animationCompression;
-                }
+                MatchAndApply(presetManager.modelImporterPresetRules, "UnityEditor.FBXImporter");
             }
         }
         private void OnPreprocessAudio()
         {
             if (assetImporter.importSettingsMissing)
             {
-                MatchImporter(importerManager.audioImporters, typeof(AudioImporter).FullName);
+                MatchAndApply(presetManager.audioImporterPresetRules, typeof(AudioImporter).FullName);
             }
         }
     }
