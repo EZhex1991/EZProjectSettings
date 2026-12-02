@@ -151,8 +151,9 @@ namespace EZhex1991.EZProjectSettings
                 $"Apply '{preset.name}' to {paths.Count} existing asset(s) in '{folder}' and reimport them? Import settings will be modified.",
                 "Apply", "Cancel")) return;
 
-            int succeeded = 0;
+            int queued = 0;
             int failed = 0;
+            AssetDatabase.StartAssetEditing();
             try
             {
                 for (int i = 0; i < paths.Count; i++)
@@ -168,8 +169,9 @@ namespace EZhex1991.EZProjectSettings
                             Debug.LogWarning($"Could not apply preset to '{path}'.");
                             continue;
                         }
-                        importer.SaveAndReimport();
-                        succeeded++;
+                        AssetDatabase.WriteImportSettingsIfDirty(path);
+                        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                        queued++;
                     }
                     catch (Exception exception)
                     {
@@ -180,9 +182,16 @@ namespace EZhex1991.EZProjectSettings
             }
             finally
             {
-                EditorUtility.ClearProgressBar();
+                try
+                {
+                    AssetDatabase.StopAssetEditing();
+                }
+                finally
+                {
+                    EditorUtility.ClearProgressBar();
+                }
             }
-            EditorUtility.DisplayDialog("Apply Importer Preset", $"Applied: {succeeded}\nFailed: {failed}", "OK");
+            EditorUtility.DisplayDialog("Apply Importer Preset", $"Settings applied and reimport requested: {queued}\nFailed to apply or request reimport: {failed}", "OK");
         }
     }
 }
