@@ -57,15 +57,109 @@ namespace EZhex1991.EZProjectSettings
             serializedObject.Update();
 
             EditorGUILayout.Space();
+            // High risk: applies import settings and reimports all matching assets.
+            // DrawApplyAllButton(m_ModelImporterPresetRules, "Model", "UnityEditor.FBXImporter");
             EZEditorGUIUtility.DoLayoutReorderableList(modelImporterPresetRuleList, "Model Import Rules");
 
             EditorGUILayout.Space();
+            // High risk: applies import settings and reimports all matching assets.
+            // DrawApplyAllButton(m_TextureImporterPresetRules, "Texture", typeof(TextureImporter).FullName);
             EZEditorGUIUtility.DoLayoutReorderableList(textureImporterPresetRuleList, "Texture Import Rules");
 
             EditorGUILayout.Space();
+            // High risk: applies import settings and reimports all matching assets.
+            // DrawApplyAllButton(m_AudioImporterPresetRules, "Audio", typeof(AudioImporter).FullName);
             EZEditorGUIUtility.DoLayoutReorderableList(audioImporterPresetRuleList, "Audio Import Rules");
 
             serializedObject.ApplyModifiedProperties();
+        }
+
+        private struct PendingRule
+        {
+            public Preset preset;
+            public string folder;
+            public bool includeSubfolders;
+        }
+
+        private static void DrawApplyAllButton(SerializedProperty rules, string label, string targetTypeName)
+        {
+            if (!GUILayout.Button($"Apply All {label} Import Rules")) return;
+            var pending = new List<PendingRule>();
+            for (int i = 0; i < rules.arraySize; i++)
+            {
+                SerializedProperty rule = rules.GetArrayElementAtIndex(i);
+                Preset preset = rule.FindPropertyRelative("m_Preset").objectReferenceValue as Preset;
+                string folder = AssetDatabase.GetAssetPath(rule.FindPropertyRelative("m_Folder").objectReferenceValue);
+                if (preset == null || preset.GetTargetFullTypeName() != targetTypeName || !AssetDatabase.IsValidFolder(folder) ||
+                    !(folder == "Assets" || folder.StartsWith("Assets/", StringComparison.Ordinal))) continue;
+                pending.Add(new PendingRule { preset = preset, folder = folder,
+                    includeSubfolders = rule.FindPropertyRelative("m_IncludeSubfolders").boolValue });
+            }
+            EditorApplication.delayCall += () => ApplyAllRules(pending, label, targetTypeName);
+        }
+
+        private static void ApplyAllRules(List<PendingRule> rules, string label, string targetTypeName)
+        {
+            var assignments = new Dictionary<string, Preset>(StringComparer.OrdinalIgnoreCase);
+            foreach (PendingRule rule in rules)
+            {
+                if (rule.preset == null || !AssetDatabase.IsValidFolder(rule.folder)) continue;
+                foreach (string guid in AssetDatabase.FindAssets("", new[] { rule.folder }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (assignments.ContainsKey(path) || AssetDatabase.IsValidFolder(path)) continue;
+                    string parent = Path.GetDirectoryName(path)?.Replace('\\', '/');
+                    if (!rule.includeSubfolders && !string.Equals(parent, rule.folder, StringComparison.OrdinalIgnoreCase)) continue;
+                    AssetImporter importer = AssetImporter.GetAtPath(path);
+                    bool matchesType = targetTypeName == "UnityEditor.FBXImporter" ? importer is ModelImporter :
+                        targetTypeName == typeof(TextureImporter).FullName ? importer is TextureImporter : importer is AudioImporter;
+                    if (matchesType) assignments.Add(path, rule.preset);
+                }
+            }
+
+            if (assignments.Count == 0)
+            {
+                EditorUtility.DisplayDialog("Apply Import Rules", "No matching assets were found for valid rules.", "OK");
+                return;
+            }
+            if (!EditorUtility.DisplayDialog("Apply Import Rules",
+                $"Apply {label} import rules to {assignments.Count} existing asset(s) and reimport them? Import settings will be modified.",
+                "Apply", "Cancel")) return;
+
+            int queued = 0;
+            int failed = 0;
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                foreach (var assignment in assignments)
+                {
+                    EditorUtility.DisplayProgressBar("Apply Import Rules", assignment.Key, (float)(queued + failed) / assignments.Count);
+                    try
+                    {
+                        AssetImporter importer = AssetImporter.GetAtPath(assignment.Key);
+                        if (importer == null || assignment.Value == null || !assignment.Value.CanBeAppliedTo(importer) || !assignment.Value.ApplyTo(importer))
+                        {
+                            failed++;
+                            Debug.LogWarning($"Could not apply preset to '{assignment.Key}'.");
+                            continue;
+                        }
+                        AssetDatabase.WriteImportSettingsIfDirty(assignment.Key);
+                        AssetDatabase.ImportAsset(assignment.Key, ImportAssetOptions.ForceUpdate);
+                        queued++;
+                    }
+                    catch (Exception exception)
+                    {
+                        failed++;
+                        Debug.LogError($"Failed to apply preset to '{assignment.Key}': {exception}");
+                    }
+                }
+            }
+            finally
+            {
+                try { AssetDatabase.StopAssetEditing(); }
+                finally { EditorUtility.ClearProgressBar(); }
+            }
+            EditorUtility.DisplayDialog("Apply Import Rules", $"Settings applied and reimport requested: {queued}\nFailed to apply or request reimport: {failed}", "OK");
         }
 
         private static void DrawPresetRuleListHeader(Rect rect, ReorderableList list)
